@@ -9,6 +9,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
 from PIL import Image  # noqa: E402
+from textgen import noisy_copy, random_texts  # noqa: E402
 
 
 @pytest.fixture
@@ -18,16 +19,19 @@ def rng():
 
 @pytest.fixture
 def text_zip(tmp_path):
-    # маленькая копия AI_Human.csv: дубль, пустой текст и слишком короткий текст
-    long_h = "i think that cars are bad for the city and people should walk more often " * 3
-    long_ai = "in conclusion the electoral college remains a vital part of democracy today " * 3
-    rows = []
-    for i in range(30):
-        rows.append({"text": f"{long_h} number {i}", "generated": 0.0})
-        rows.append({"text": f"{long_ai} item {i}", "generated": 1.0})
-    rows.append({"text": f"{long_h} number 0", "generated": 0.0})
-    rows.append({"text": "too short", "generated": 1.0})
-    rows.append({"text": None, "generated": 1.0})
+    # маленькая копия AI_Human.csv с дублями, почти-копиями, пустым и слишком коротким текстом
+    gen = np.random.default_rng(1)
+    human, ai = random_texts(gen, 30), random_texts(gen, 30)
+    rows = [{"text": t, "generated": 0.0} for t in human]
+    rows += [{"text": t, "generated": 1.0} for t in ai]
+    rows += [
+        {"text": ", ".join(human[0].upper().split()) + " and a new tail", "generated": 0.0},
+        {"text": noisy_copy(human[1]), "generated": 0.0},
+        {"text": noisy_copy(ai[3]), "generated": 0.0},  # тот же текст, но с меткой «человек»
+        {"text": human[5], "generated": 0.0},
+        {"text": "too short", "generated": 1.0},
+        {"text": None, "generated": 1.0},
+    ]
     path = tmp_path / "ai.zip"
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("AI_Human.csv", pd.DataFrame(rows).to_csv(index=False))
@@ -42,8 +46,6 @@ def _png(arr):
 
 @pytest.fixture
 def hasy_zip(tmp_path):
-    img = np.full((32, 32), 255, np.uint8)
-    img[15:17, 4:28] = 0
     rows = [
         ("hasy-data/v2-00000.png", 1, "-", 1),
         ("hasy-data/v2-00001.png", 2, "A", 1),
@@ -55,6 +57,8 @@ def hasy_zip(tmp_path):
             "hasy-data-labels.csv",
             pd.DataFrame(rows, columns=["path", "symbol_id", "latex", "user_id"]).to_csv(index=False),
         )
-        for p, *_ in rows:
+        for k, (p, *_) in enumerate(rows):
+            img = np.full((32, 32), 255, np.uint8)
+            img[15:17, 4 + k : 28] = 0
             z.writestr(p, _png(img))
     return path
