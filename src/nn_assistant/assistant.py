@@ -1,0 +1,66 @@
+from dataclasses import dataclass, field
+
+import keras
+import numpy as np
+
+from nn_assistant import SYMBOLS
+from nn_assistant.expression import ExpressionError, evaluate, format_number
+from nn_assistant.images import to_mnist_format
+from nn_assistant.segmentation import segment_symbols
+from nn_assistant.text_models import predict_proba
+
+
+@dataclass
+class MathAnswer:
+    expression: str
+    value: object
+    text: str
+    confidences: list = field(default_factory=list)
+
+
+class MathAssistant:
+    def __init__(self, symbol_model, text_model=None, symbols=None):
+        self.symbol_model = symbol_model
+        self.text_model = text_model
+        self.symbols = symbols or SYMBOLS
+
+    def read_symbols(self, image):
+        crops = segment_symbols(image)
+        if not crops:
+            return "", []
+        batch = np.stack([to_mnist_format(c) for c in crops])[..., None]
+        probs = self.symbol_model.predict(batch, verbose=0)
+        ids = probs.argmax(axis=1)
+        expr = "".join(self.symbols[i] for i in ids)
+        return expr, probs.max(axis=1).round(3).tolist()
+
+    def solve(self, image):
+        expr, conf = self.read_symbols(image)
+        if not expr:
+            return MathAnswer("", None, "На картинке не нашёл ни одного символа", conf)
+        try:
+            value = evaluate(expr)
+        except ExpressionError as err:
+            return MathAnswer(expr, None, f"Распознал: {expr}, но посчитать не получилось ({err})", conf)
+        return MathAnswer(expr, value, f"Распознал: {expr} = {format_number(value)}", conf)
+
+    def check_text(self, text, threshold=0.5):
+        if self.text_model is None:
+            raise RuntimeError("модель для проверки текста не загружена")
+        prob = float(predict_proba(self.text_model, [text])[0])
+        who = "скорее написал ИИ" if prob >= threshold else "скорее написал человек"
+        return {"prob_ai": round(prob, 3), "verdict": f"{who} (вероятность ИИ {prob:.0%})"}
+
+    def handle(self, message):
+        # одна точка входа: картинка -> считаем пример, строка -> проверяем текст
+        if isinstance(message, np.ndarray):
+            return self.solve(message).text
+        if isinstance(message, str):
+            return self.check_text(message)["verdict"]
+        raise TypeError("ассистент понимает только картинку (numpy) или текст")
+
+
+def load_assistant(symbol_model_path, text_model_path=None):
+    symbol_model = keras.saving.load_model(symbol_model_path)
+    text_model = keras.saving.load_model(text_model_path) if text_model_path else None
+    return MathAssistant(symbol_model, text_model)

@@ -1,0 +1,85 @@
+import keras
+import numpy as np
+import pytest
+
+from nn_assistant import SYMBOL_TO_ID, SYMBOLS
+from nn_assistant.assistant import MathAssistant, load_assistant
+from nn_assistant.segmentation import compose_expression
+
+
+class ScriptedModel:
+    # «модель», которая по очереди отвечает заранее заданными символами
+    def __init__(self, answer):
+        self.answer = answer
+
+    def predict(self, batch, verbose=0):
+        assert batch.shape[1:] == (28, 28, 1)
+        probs = np.zeros((len(batch), len(SYMBOLS)))
+        for i, ch in enumerate(self.answer[: len(batch)]):
+            probs[i, SYMBOL_TO_ID[ch]] = 0.9
+        return probs
+
+
+class TextStub:
+    def __init__(self, prob):
+        self.prob = prob
+
+    def predict_proba(self, texts):
+        return np.array([[1 - self.prob, self.prob]] * len(texts))
+
+
+def _tile():
+    t = np.zeros((28, 28), np.uint8)
+    t[6:22, 10:16] = 255
+    return t
+
+
+def _image(n, rng):
+    return compose_expression([_tile()] * n, rng)
+
+
+def test_solve_ok(rng):
+    bot = MathAssistant(ScriptedModel("7+3×2"))
+    ans = bot.solve(_image(5, rng))
+    assert ans.expression == "7+3×2" and ans.value == 13
+    assert ans.text == "Распознал: 7+3×2 = 13"
+    assert ans.confidences == [0.9] * 5
+
+
+def test_solve_empty_image():
+    ans = MathAssistant(ScriptedModel("")).solve(np.zeros((36, 50), np.uint8))
+    assert ans.expression == "" and ans.value is None and "не нашёл" in ans.text
+
+
+def test_solve_bad_expression(rng):
+    ans = MathAssistant(ScriptedModel("5÷0")).solve(_image(3, rng))
+    assert ans.value is None and "деление на ноль" in ans.text
+
+
+def test_check_text_and_handle(rng):
+    with pytest.raises(RuntimeError):
+        MathAssistant(ScriptedModel("")).check_text("hi")
+    ai = MathAssistant(ScriptedModel("1+1"), TextStub(0.93))
+    assert ai.check_text("text")["prob_ai"] == 0.93
+    assert ai.handle("text").startswith("скорее написал ИИ")
+    assert ai.handle(_image(3, rng)) == "Распознал: 1+1 = 2"
+    human = MathAssistant(ScriptedModel(""), TextStub(0.1))
+    assert human.handle("text").startswith("скорее написал человек")
+    with pytest.raises(TypeError):
+        ai.handle(42)
+
+
+def test_load_assistant(tmp_path):
+    inp = keras.Input(shape=(28, 28, 1))
+    out = keras.layers.Dense(len(SYMBOLS), activation="softmax")(keras.layers.Flatten()(inp))
+    keras.Model(inp, out).save(tmp_path / "cnn.keras")
+    txt_in = keras.Input(shape=(1,), dtype="string")
+    vec = keras.layers.TextVectorization(max_tokens=10, output_mode="multi_hot")
+    vec.adapt(["a b c"])
+    keras.Model(txt_in, keras.layers.Dense(1, activation="sigmoid")(vec(txt_in))).save(
+        tmp_path / "text.keras"
+    )
+    only_cnn = load_assistant(tmp_path / "cnn.keras")
+    assert only_cnn.text_model is None
+    full = load_assistant(tmp_path / "cnn.keras", tmp_path / "text.keras")
+    assert 0 <= full.check_text("a b")["prob_ai"] <= 1
