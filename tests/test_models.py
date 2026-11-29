@@ -76,3 +76,27 @@ def test_truncate_and_length_metrics():
     res = text_models.metrics_by_length([0, 1, 1, 0], [0.1, 0.9, 0.2, 0.8], [10, 15, 300, 400], [0, 100, 1000])
     assert res["accuracy"].tolist() == [1.0, 0.0]
     assert res["текстов"].tolist() == [2, 2]
+
+
+def test_balanced_class_weight_and_fit():
+    assert cnn.balanced_class_weight(np.array([0, 0, 0, 2])) == {0: 4 / 6, 2: 2.0}
+    rng = np.random.default_rng(0)
+    x = rng.integers(0, 255, (16, 28, 28)).astype("uint8")
+    y = np.arange(16) % 14
+    hist = cnn.fit_cnn(
+        cnn.build_lenet5(),
+        x,
+        y,
+        x[:4],
+        y[:4],
+        epochs=1,
+        batch_size=8,
+        class_weight=cnn.balanced_class_weight(y),
+    )
+    assert len(hist["loss"]) == 1
+
+
+def test_typography_helpers():
+    texts = ["It’s “fine” — really", "plain text"]
+    assert text_models.ascii_typography(texts) == ['It\'s "fine" - really', "plain text"]
+    assert text_models.has_typography(texts).tolist() == [True, False]

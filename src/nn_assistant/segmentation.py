@@ -3,7 +3,7 @@ import numpy as np
 from nn_assistant.expression import OPERATORS
 
 
-def column_segments(image, ink=40):
+def column_segments(image, ink=40, merge_gap=2):
     # граница между символами — столбец, где нет ни одного яркого пикселя.
     # у ÷ точки и черта в одних и тех же столбцах, поэтому он не разваливается на части
     filled = (np.asarray(image) > ink).any(axis=0)
@@ -16,20 +16,28 @@ def column_segments(image, ink=40):
             start = None
     if start is not None:
         segments.append((start, len(filled)))
-    return segments
+    # у рукописного + черты иногда не касаются, между ними 1-2 пустых столбца.
+    # такие куски склеиваем, между символами генератор оставляет заметно больше
+    merged = []
+    for seg in segments:
+        if merged and seg[0] - merged[-1][1] <= merge_gap:
+            merged[-1] = (merged[-1][0], seg[1])
+        else:
+            merged.append(seg)
+    return merged
 
 
-def segment_symbols(image, ink=40, min_pixels=12):
+def segment_symbols(image, ink=40, min_pixels=12, merge_gap=2):
     a = np.asarray(image)
     crops = []
-    for x0, x1 in column_segments(a, ink):
+    for x0, x1 in column_segments(a, ink, merge_gap):
         crop = a[:, x0:x1]
         if (crop > ink).sum() >= min_pixels:  # мелкие точки-кляксы пропускаем
             crops.append(crop)
     return crops
 
 
-def compose_expression(tiles, rng, gap=(3, 9), pad=4, jitter=2):
+def compose_expression(tiles, rng, gap=(5, 10), pad=4, jitter=2):
     # склеиваем картинки 28x28 в одну строку, как будто выражение написано от руки
     parts = []
     for tile in tiles:
@@ -41,9 +49,7 @@ def compose_expression(tiles, rng, gap=(3, 9), pad=4, jitter=2):
     x = pad
     for part, g in zip(parts, gaps, strict=True):
         y = pad + int(rng.integers(-jitter, jitter + 1))
-        canvas[y : y + 28, x : x + part.shape[1]] = np.maximum(
-            canvas[y : y + 28, x : x + part.shape[1]], part
-        )
+        canvas[y : y + 28, x : x + part.shape[1]] = np.maximum(canvas[y : y + 28, x : x + part.shape[1]], part)
         x += part.shape[1] + int(g)
     return canvas
 

@@ -42,3 +42,29 @@ def test_format_number():
     assert format_number(Fraction(6)) == "6"
     assert format_number(Fraction(1, 2)) == "0.5"
     assert format_number(Fraction(1, 3)) == "0.3333"
+
+
+def test_tokenize_rejects_superscript():
+    # «²».isdigit() == True, но числом это не считаем
+    with pytest.raises(ExpressionError, match="непонятный"):
+        tokenize("2²")
+
+
+def test_many_unary_minuses():
+    assert evaluate("--5") == 5
+    assert evaluate("3×--2") == 6
+    # раньше это была рекурсия на каждый минус
+    assert evaluate("-" * 5001 + "1") == -1
+
+
+@pytest.mark.parametrize(
+    ("value", "text"),
+    [
+        (Fraction(-7, 2), "-3.5"),
+        (Fraction(200001, 100000), "≈2"),
+        (Fraction(1, 30000), "≈0"),
+        (Fraction(-1, 30000), "≈0"),
+    ],
+)
+def test_format_number_rounding(value, text):
+    assert format_number(value) == text

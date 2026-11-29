@@ -1,6 +1,7 @@
 from fractions import Fraction
 
 OPERATORS = {"+", "-", "×", "÷"}
+DIGITS = "0123456789"
 ALIASES = {"*": "×", "x": "×", "/": "÷", ":": "÷"}
 
 
@@ -12,7 +13,8 @@ def tokenize(expr):
     tokens, number = [], ""
     for ch in expr.replace(" ", ""):
         ch = ALIASES.get(ch, ch)
-        if ch.isdigit():
+        # isdigit() пропускает «²», а int() на нём падает
+        if ch in DIGITS:
             number += ch
             continue
         if ch not in OPERATORS:
@@ -42,12 +44,13 @@ def evaluate(expr):
         return tokens[pos - 1]
 
     def factor():
-        tok = peek()
-        if tok == "-":
+        # унарные минусы считаем циклом: на «------5» рекурсия не нужна
+        sign = 1
+        while peek() == "-":
             take()
-            return -factor()
-        if isinstance(tok, int):
-            return Fraction(take())
+            sign = -sign
+        if isinstance(peek(), int):
+            return sign * Fraction(take())
         raise ExpressionError("ждал число")
 
     def term():
@@ -73,4 +76,8 @@ def evaluate(expr):
 def format_number(value):
     if value.denominator == 1:
         return str(value.numerator)
-    return f"{float(value):.4f}".rstrip("0")
+    text = f"{float(value):.4f}".rstrip("0").rstrip(".")
+    if text == "-0":
+        text = "0"
+    # дробь, которая после округления выглядит целой (1÷30000 → 0), честно помечаем
+    return text if "." in text else "≈" + text

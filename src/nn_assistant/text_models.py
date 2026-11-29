@@ -17,9 +17,7 @@ from sklearn.pipeline import make_pipeline
 
 
 def split_dataset(df, seed=42, val=0.15, test=0.15):
-    train, rest = train_test_split(
-        df, test_size=val + test, stratify=df["label"], random_state=seed
-    )
+    train, rest = train_test_split(df, test_size=val + test, stratify=df["label"], random_state=seed)
     valid, test_df = train_test_split(
         rest, test_size=test / (val + test), stratify=rest["label"], random_state=seed
     )
@@ -107,9 +105,7 @@ def to_tensor(texts):
 
 
 def fit_text_model(model, train_texts, y_train, val_texts, y_val, epochs=10, batch_size=128):
-    stop = keras.callbacks.EarlyStopping(
-        monitor="val_loss", patience=2, restore_best_weights=True
-    )
+    stop = keras.callbacks.EarlyStopping(monitor="val_loss", patience=2, restore_best_weights=True)
     return model.fit(
         to_tensor(train_texts),
         np.asarray(y_train, dtype="float32"),
@@ -137,6 +133,20 @@ def binary_metrics(y_true, prob, threshold=0.5):
         "f1": f1_score(y_true, pred, zero_division=0),
         "roc_auc": roc_auc_score(y_true, prob),
     }
+
+
+# типографские знаки, которые в датасете ставит почти только ИИ
+TYPOGRAPHY = {"’": "'", "‘": "'", "“": '"', "”": '"', "—": "-", "–": "-"}
+_TYPO_TABLE = str.maketrans(TYPOGRAPHY)
+
+
+def ascii_typography(texts):
+    # для проверки: не держится ли модель за ’ и — вместо слов
+    return [str(t).translate(_TYPO_TABLE) for t in texts]
+
+
+def has_typography(texts):
+    return np.array([any(ch in TYPOGRAPHY for ch in str(t)) for t in texts])
 
 
 def truncate_words(texts, n):

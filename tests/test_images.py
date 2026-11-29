@@ -1,7 +1,7 @@
 import numpy as np
 from scipy import ndimage
 
-from nn_assistant.images import augment, oversample_with_augmentation, to_mnist_format
+from nn_assistant.images import augment, normalize_input, oversample_with_augmentation, to_mnist_format
 
 
 def test_to_mnist_format_empty():
@@ -35,3 +35,16 @@ def test_oversample(rng):
     # класс 0 уже больше target и не трогается, класса 2 нет совсем
     assert counts.tolist() == [10, 8, 0]
     assert len(x2) == len(y2)
+
+
+def test_normalize_input():
+    white_on_black = np.zeros((10, 10), np.uint8)
+    white_on_black[2:5, 2:5] = 200
+    assert (normalize_input(white_on_black) == white_on_black).all()
+    # чёрное на белом, rgb и float 0..1 приводятся к тому же виду
+    rgb = np.repeat((255 - white_on_black)[..., None], 3, axis=2)
+    assert (normalize_input(rgb) == 255 - (255 - white_on_black)).all()
+    rgba = np.concatenate([rgb, np.full((10, 10, 1), 255, np.uint8)], axis=2)
+    assert (normalize_input(rgba) == normalize_input(rgb)).all()
+    as_float = white_on_black / 255.0
+    assert np.abs(normalize_input(as_float).astype(int) - white_on_black).max() <= 1

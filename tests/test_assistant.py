@@ -3,7 +3,13 @@ import numpy as np
 import pytest
 
 from nn_assistant import SYMBOL_TO_ID, SYMBOLS
-from nn_assistant.assistant import MathAssistant, load_assistant, score_expressions
+from nn_assistant.assistant import (
+    MathAssistant,
+    load_assistant,
+    save_for_inference,
+    score_expressions,
+    wilson_interval,
+)
 from nn_assistant.segmentation import compose_expression
 
 
@@ -87,10 +93,38 @@ def test_load_assistant(tmp_path):
     txt_in = keras.Input(shape=(1,), dtype="string")
     vec = keras.layers.TextVectorization(max_tokens=10, output_mode="multi_hot")
     vec.adapt(["a b c"])
-    keras.Model(txt_in, keras.layers.Dense(1, activation="sigmoid")(vec(txt_in))).save(
-        tmp_path / "text.keras"
-    )
+    keras.Model(txt_in, keras.layers.Dense(1, activation="sigmoid")(vec(txt_in))).save(tmp_path / "text.keras")
     only_cnn = load_assistant(tmp_path / "cnn.keras")
     assert only_cnn.text_model is None
     full = load_assistant(tmp_path / "cnn.keras", tmp_path / "text.keras")
     assert 0 <= full.check_text("a b")["prob_ai"] <= 1
+
+
+def test_solve_black_on_white_rgb(rng):
+    # фото тетради: тёмные цифры на светлой бумаге, три канала
+    img = 255 - _image(3, rng)
+    rgb = np.repeat(img[..., None], 3, axis=2)
+    ans = MathAssistant(ScriptedModel("1+2")).solve(rgb)
+    assert ans.text == "Распознал: 1+2 = 3"
+
+
+def test_wilson_interval():
+    lo, hi = wilson_interval(9, 10)
+    assert round(lo, 3) == 0.596 and round(hi, 3) == 0.982
+    assert wilson_interval(0, 0) == (0.0, 1.0)
+    lo, hi = wilson_interval(10, 10)
+    assert hi == pytest.approx(1.0) and lo < 1
+
+
+def test_save_for_inference_drops_optimizer(tmp_path):
+    inp = keras.Input(shape=(28, 28, 1))
+    out = keras.layers.Dense(len(SYMBOLS), activation="softmax")(keras.layers.Flatten()(inp))
+    model = keras.Model(inp, out)
+    model.compile(optimizer="adam", loss="sparse_categorical_crossentropy")
+    x = np.random.default_rng(0).random((8, 28, 28, 1)).astype("float32")
+    model.fit(x, np.arange(8), epochs=1, verbose=0)
+    model.save(tmp_path / "full.keras")
+    save_for_inference(model, tmp_path / "light.keras")
+    assert (tmp_path / "light.keras").stat().st_size < (tmp_path / "full.keras").stat().st_size / 2
+    light = keras.saving.load_model(tmp_path / "light.keras")
+    assert np.allclose(light.predict(x, verbose=0), model.predict(x, verbose=0))

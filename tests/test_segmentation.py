@@ -47,3 +47,30 @@ def test_make_expression_images(rng):
     assert len(images) == len(labels) == 3
     for img, expr in zip(images, labels, strict=True):
         assert len(segment_symbols(img)) == len(expr)
+
+
+def test_division_sign_is_one_segment():
+    img = np.zeros((28, 30), np.uint8)
+    img[13:15, 4:20] = 255  # черта
+    img[6:9, 11:14] = 255  # точка сверху
+    img[19:22, 10:13] = 255  # точка снизу чуть левее
+    assert column_segments(img) == [(4, 20)]
+
+
+def test_broken_plus_is_glued():
+    img = np.zeros((28, 30), np.uint8)
+    img[13:15, 4:9] = 255  # левая половина черты
+    img[6:22, 10:12] = 255  # вертикаль, между ними один пустой столбец
+    img[13:15, 12:18] = 255
+    assert column_segments(img) == [(4, 18)]
+    assert len(segment_symbols(img)) == 1
+    # без склейки это два символа
+    assert column_segments(img, merge_gap=0) == [(4, 9), (10, 18)]
+
+
+def test_generator_gap_is_wider_than_merge_gap():
+    tile = np.zeros((28, 28), np.uint8)
+    tile[6:22, 10:14] = 255
+    for seed in range(50):
+        img = compose_expression([tile, tile], np.random.default_rng(seed))
+        assert len(column_segments(img)) == 2

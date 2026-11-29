@@ -1,4 +1,5 @@
 import keras
+import numpy as np
 from keras import layers
 
 
@@ -48,12 +49,24 @@ def build_simple_cnn(num_classes=14, dropout=0.3):
     return _compile(model)
 
 
-def fit_cnn(model, x, y, x_val, y_val, epochs=8, batch_size=128):
+def balanced_class_weight(y):
+    # вес класса обратно пропорционален его частоте, как class_weight="balanced" в sklearn
+    counts = np.bincount(y)
+    present = np.nonzero(counts)[0]
+    return {int(c): len(y) / (len(present) * counts[c]) for c in present}
+
+
+def fit_cnn(model, x, y, x_val, y_val, epochs=8, batch_size=128, class_weight=None):
     stop = keras.callbacks.EarlyStopping(monitor="val_loss", patience=2, restore_best_weights=True)
     hist = model.fit(
-        x[..., None], y,
+        x[..., None],
+        y,
         validation_data=(x_val[..., None], y_val),
-        epochs=epochs, batch_size=batch_size, callbacks=[stop], verbose=0,
+        epochs=epochs,
+        batch_size=batch_size,
+        callbacks=[stop],
+        class_weight=class_weight,
+        verbose=0,
     )
     return hist.history
 
@@ -63,7 +76,5 @@ def predict_classes(model, x, batch_size=512):
 
 
 def _compile(model):
-    model.compile(
-        optimizer="adam", loss="sparse_categorical_crossentropy", metrics=["accuracy"]
-    )
+    model.compile(optimizer="adam", loss="sparse_categorical_crossentropy", metrics=["accuracy"])
     return model

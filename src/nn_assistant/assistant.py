@@ -5,7 +5,7 @@ import numpy as np
 
 from nn_assistant import SYMBOLS
 from nn_assistant.expression import ExpressionError, evaluate, format_number
-from nn_assistant.images import to_mnist_format
+from nn_assistant.images import normalize_input, to_mnist_format
 from nn_assistant.segmentation import segment_symbols
 from nn_assistant.text_models import predict_proba
 
@@ -35,7 +35,7 @@ class MathAssistant:
         return expr, probs.max(axis=1).round(3).tolist()
 
     def solve(self, image):
-        expr, conf = self.read_symbols(image)
+        expr, conf = self.read_symbols(normalize_input(image))
         if not expr:
             return MathAnswer("", None, "На картинке не нашёл ни одного символа", conf)
         try:
@@ -73,6 +73,23 @@ def score_expressions(assistant, images, truth):
         "ответ верный": float(np.mean(right)),
     }
     return scores, answers
+
+
+def wilson_interval(successes, n, z=1.96):
+    # 95 % интервал для доли. на маленьких выборках он честнее, чем p ± 2 сигмы
+    if n == 0:
+        return 0.0, 1.0
+    p = successes / n
+    center = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return float(center - half), float(center + half)
+
+
+def save_for_inference(model, path):
+    # состояние adam нужно только чтобы доучивать модель, а места занимает больше самих весов.
+    # обёртка без compile сохраняется без оптимизатора, предсказания те же
+    keras.Model(model.inputs, model.outputs, name=model.name).save(path)
+    return path
 
 
 def load_assistant(symbol_model_path, text_model_path=None):

@@ -35,8 +35,13 @@ def plot_confusion(cm, labels, title="Матрица ошибок", normalize=Fa
     size = max(4, 0.55 * len(labels) + 2)
     fig, ax = plt.subplots(figsize=(size, size * 0.85))
     sns.heatmap(
-        cm, annot=True, fmt=".2f" if normalize else ".0f", cmap="Blues",
-        xticklabels=labels, yticklabels=labels, cbar_kws={"label": "доля" if normalize else "штук"},
+        cm,
+        annot=True,
+        fmt=".2f" if normalize else ".0f",
+        cmap="Blues",
+        xticklabels=labels,
+        yticklabels=labels,
+        cbar_kws={"label": "доля" if normalize else "штук"},
         ax=ax,
     )
     ax.set_title(title)

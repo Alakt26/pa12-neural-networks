@@ -3,6 +3,20 @@ from PIL import Image
 from scipy import ndimage
 
 
+def normalize_input(image):
+    # ассистенту могут дать цветную картинку, float от 0 до 1 или чёрное на белом.
+    # приводим к тому, на чём училась сеть: серое, 0-255, светлый штрих на тёмном фоне
+    raw = np.asarray(image)
+    a = raw.astype(np.float32)
+    if a.ndim == 3:
+        a = a[..., :3].mean(axis=2)
+    if np.issubdtype(raw.dtype, np.floating) and a.max() <= 1.0:
+        a = a * 255
+    if np.median(a) > 127:
+        a = 255 - a
+    return np.clip(a, 0, 255).astype(np.uint8)
+
+
 def to_mnist_format(img, invert=False, thicken=0, threshold=30):
     # как в mnist: белое на чёрном, символ вписан в 20x20, центр масс в середине 28x28
     a = np.asarray(img, dtype=np.float32)
