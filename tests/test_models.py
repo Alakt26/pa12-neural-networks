@@ -78,22 +78,26 @@ def test_truncate_and_length_metrics():
     assert res["текстов"].tolist() == [2, 2]
 
 
-def test_balanced_class_weight_and_fit():
+def test_balanced_class_weight_and_fit(monkeypatch):
     assert cnn.balanced_class_weight(np.array([0, 0, 0, 2])) == {0: 4 / 6, 2: 2.0}
     rng = np.random.default_rng(0)
     x = rng.integers(0, 255, (16, 28, 28)).astype("uint8")
     y = np.arange(16) % 14
-    hist = cnn.fit_cnn(
-        cnn.build_lenet5(),
-        x,
-        y,
-        x[:4],
-        y[:4],
-        epochs=1,
-        batch_size=8,
-        class_weight=cnn.balanced_class_weight(y),
-    )
+    model = cnn.build_lenet5()
+    seen = {}
+    real_fit = model.fit
+
+    def spy(*args, **kwargs):
+        seen.update(kwargs)
+        return real_fit(*args, **kwargs)
+
+    monkeypatch.setattr(model, "fit", spy)
+    weights = cnn.balanced_class_weight(y)
+    hist = cnn.fit_cnn(model, x, y, x[:4], y[:4], epochs=1, batch_size=8, class_weight=weights)
+    assert seen["class_weight"] == weights
     assert len(hist["loss"]) == 1
+    cnn.fit_cnn(model, x, y, x[:4], y[:4], epochs=1, batch_size=8)
+    assert seen["class_weight"] is None
 
 
 def test_typography_helpers():

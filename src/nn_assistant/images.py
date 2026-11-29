@@ -4,14 +4,18 @@ from scipy import ndimage
 
 
 def normalize_input(image):
-    # ассистенту могут дать цветную картинку, float от 0 до 1 или чёрное на белом.
+    # ассистенту могут дать цветную картинку, png с прозрачностью, float от 0 до 1 или чёрное на белом.
     # приводим к тому, на чём училась сеть: серое, 0-255, светлый штрих на тёмном фоне
     raw = np.asarray(image)
     a = raw.astype(np.float32)
-    if a.ndim == 3:
-        a = a[..., :3].mean(axis=2)
     if np.issubdtype(raw.dtype, np.floating) and a.max() <= 1.0:
         a = a * 255
+    if a.ndim == 3:
+        if a.shape[2] in (2, 4):
+            # яркость+альфа или rgba: кладём на белый фон, прозрачное становится белым
+            alpha = a[..., -1:] / 255
+            a = a[..., :-1] * alpha + 255 * (1 - alpha)
+        a = a[..., :3].mean(axis=2)
     if np.median(a) > 127:
         a = 255 - a
     return np.clip(a, 0, 255).astype(np.uint8)

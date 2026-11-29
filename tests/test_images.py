@@ -64,3 +64,17 @@ def test_as_assistant_sees_matches_segmentation(rng):
     crop = segment_symbols(compose_expression([tile], rng))[0]
     assert (as_assistant_sees(tile) == to_mnist_format(crop)).all()
     assert as_assistant_sees(np.zeros((28, 28), np.uint8)).sum() == 0
+
+
+def test_normalize_input_transparent_png():
+    # чёрный штрих на прозрачном фоне: прозрачное должно стать белым, потом всё инвертируется
+    stroke = np.zeros((10, 10), bool)
+    stroke[2:8, 4:6] = True
+    rgba = np.zeros((10, 10, 4), np.uint8)
+    rgba[..., 3] = np.where(stroke, 255, 0)
+    out = normalize_input(rgba)
+    assert (out[stroke] == 255).all() and (out[~stroke] == 0).all()
+    gray_alpha = np.stack([np.zeros((10, 10), np.uint8), rgba[..., 3]], axis=2)
+    assert (normalize_input(gray_alpha) == out).all()
+    # то же во float 0..1
+    assert (normalize_input(rgba / 255.0) == out).all()

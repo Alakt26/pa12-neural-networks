@@ -82,7 +82,11 @@ def wilson_interval(successes, n, z=1.96):
     p = successes / n
     center = (p + z * z / (2 * n)) / (1 + z * z / n)
     half = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
-    return float(center - half), float(center + half)
+    # при 6 из 6 верх по формуле ровно 1, но во float выходит 0.9999999999999999, и усы на графике
+    # уезжают в минус. крайние случаи задаём явно, остальное просто держим внутри [0, 1]
+    lo = 0.0 if successes == 0 else max(0.0, float(center - half))
+    hi = 1.0 if successes == n else min(1.0, float(center + half))
+    return lo, hi
 
 
 def save_for_inference(model, path):

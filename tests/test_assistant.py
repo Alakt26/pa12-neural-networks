@@ -10,6 +10,7 @@ from nn_assistant.assistant import (
     score_expressions,
     wilson_interval,
 )
+from nn_assistant.cnn import build_lenet5
 from nn_assistant.segmentation import compose_expression
 
 
@@ -101,7 +102,7 @@ def test_load_assistant(tmp_path):
 
 
 def test_solve_black_on_white_rgb(rng):
-    # фото тетради: тёмные цифры на светлой бумаге, три канала
+    # тёмные символы на чисто белом фоне, три канала (скан или скриншот; фото с серым фоном не тянем)
     img = 255 - _image(3, rng)
     rgb = np.repeat(img[..., None], 3, axis=2)
     ans = MathAssistant(ScriptedModel("1+2")).solve(rgb)
@@ -112,8 +113,8 @@ def test_wilson_interval():
     lo, hi = wilson_interval(9, 10)
     assert round(lo, 3) == 0.596 and round(hi, 3) == 0.982
     assert wilson_interval(0, 0) == (0.0, 1.0)
-    lo, hi = wilson_interval(10, 10)
-    assert hi == pytest.approx(1.0) and lo < 1
+    assert wilson_interval(6, 6)[1] == 1.0
+    assert wilson_interval(0, 11)[0] == 0.0
 
 
 def test_save_for_inference_drops_optimizer(tmp_path):
@@ -127,4 +128,15 @@ def test_save_for_inference_drops_optimizer(tmp_path):
     save_for_inference(model, tmp_path / "light.keras")
     assert (tmp_path / "light.keras").stat().st_size < (tmp_path / "full.keras").stat().st_size / 2
     light = keras.saving.load_model(tmp_path / "light.keras")
+    assert np.allclose(light.predict(x, verbose=0), model.predict(x, verbose=0))
+    assert getattr(light, "optimizer", None) is None
+
+
+def test_save_for_inference_sequential(tmp_path):
+    model = build_lenet5()
+    x = np.random.default_rng(1).integers(0, 255, (8, 28, 28, 1)).astype("float32")
+    model.fit(x, np.arange(8), epochs=1, verbose=0)
+    save_for_inference(model, tmp_path / "lenet.keras")
+    light = keras.saving.load_model(tmp_path / "lenet.keras")
+    assert getattr(light, "optimizer", None) is None
     assert np.allclose(light.predict(x, verbose=0), model.predict(x, verbose=0))

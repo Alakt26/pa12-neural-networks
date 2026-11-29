@@ -177,3 +177,16 @@ def test_split_by_author():
     assert not authors[0] & authors[1] and not authors[0] & authors[2] and not authors[1] & authors[2]
     assert 99 in authors[0]
     assert set(y[val]) == set(y[test]) == {0, 1, 2, 3}
+
+
+def test_similar_pairs_block_does_not_matter(rng):
+    texts = random_texts(rng, 5)
+    texts += [noisy_copy(texts[0]), texts[2].upper()]
+    x = data._shingles([" ".join(data.text_words(t)) for t in texts], 8)
+
+    def pairs(block):
+        rows, cols = data._similar_pairs(x, 0.2, 200, block=block)
+        return sorted(zip(rows.tolist(), cols.tolist(), strict=True))
+
+    assert pairs(2) == pairs(20_000)
+    assert (2, 6) in pairs(20_000)
