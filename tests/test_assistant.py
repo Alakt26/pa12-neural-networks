@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from nn_assistant import SYMBOL_TO_ID, SYMBOLS
-from nn_assistant.assistant import MathAssistant, load_assistant
+from nn_assistant.assistant import MathAssistant, load_assistant, score_expressions
 from nn_assistant.segmentation import compose_expression
 
 
@@ -67,6 +67,17 @@ def test_check_text_and_handle(rng):
     assert human.handle("text").startswith("скорее написал человек")
     with pytest.raises(TypeError):
         ai.handle(42)
+
+
+def test_score_expressions(rng):
+    bot = MathAssistant(ScriptedModel("1+2"))
+    scores, answers = score_expressions(bot, [_image(3, rng), _image(3, rng)], ["1+2", "1×2"])
+    assert scores["сегментация верная"] == 1.0 and scores["символы"] == 5 / 6
+    assert scores["выражение целиком"] == 0.5 and scores["ответ верный"] == 0.5
+    assert len(answers) == 2
+    # нарезка не совпала по длине ни разу — посимвольную точность считать не из чего
+    scores, _ = score_expressions(bot, [_image(3, rng)], ["12+3"])
+    assert scores["символы"] == 0.0 and scores["сегментация верная"] == 0.0
 
 
 def test_load_assistant(tmp_path):

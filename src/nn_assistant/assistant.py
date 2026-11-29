@@ -60,6 +60,21 @@ class MathAssistant:
         raise TypeError("ассистент понимает только картинку (numpy) или текст")
 
 
+def score_expressions(assistant, images, truth):
+    # проверка на готовых выражениях: где ошиблись — в нарезке, в символе или в ответе
+    answers = [assistant.solve(img) for img in images]
+    pairs = [(a.expression, t) for a, t in zip(answers, truth, strict=True)]
+    chars = [c1 == c2 for e, t in pairs if len(e) == len(t) for c1, c2 in zip(e, t, strict=True)]
+    right = [a.value is not None and a.value == evaluate(t) for a, t in zip(answers, truth, strict=True)]
+    scores = {
+        "сегментация верная": float(np.mean([len(e) == len(t) for e, t in pairs])),
+        "символы": float(np.mean(chars)) if chars else 0.0,
+        "выражение целиком": float(np.mean([e == t for e, t in pairs])),
+        "ответ верный": float(np.mean(right)),
+    }
+    return scores, answers
+
+
 def load_assistant(symbol_model_path, text_model_path=None):
     symbol_model = keras.saving.load_model(symbol_model_path)
     text_model = keras.saving.load_model(text_model_path) if text_model_path else None
