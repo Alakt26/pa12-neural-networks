@@ -9,3 +9,6 @@ coverage.xml
 .ruff_cache/
 .DS_Store
 .venv/
+*.egg-info/
+build/
+docs/presentation_preview.mp4
