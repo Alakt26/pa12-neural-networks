@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Проверочная работа №12 — видеопрезентация</title>
+<style>
+  body { margin: 0; font-family: -apple-system, Roboto, Arial, sans-serif; background: #fafaf7; color: #1c2026; }
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 20px 48px; }
+  h1 { font-size: 28px; margin: 0 0 6px; }
+  p { color: #6e747c; margin: 0 0 20px; }
+  video { width: 100%; border-radius: 10px; box-shadow: 0 6px 30px rgba(0,0,0,.12); background: #000; }
+  a { color: #3c8228; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Проверочная работа №12</h1>
+  <p>Видеопрезентация работы. Код, тесты и описание лежат в <a id="repo" href="https://github.com/">репозитории на GitHub</a>.</p>
+  <video controls preload="metadata" poster="presentation_cover.jpg">
+    <source src="presentation.mp4" type="video/mp4">
+    <track kind="captions" src="presentation.vtt" srclang="ru" label="Русские субтитры">
+    Браузер не поддерживает видео, <a href="presentation.mp4">скачать mp4</a>.
+  </video>
+</main>
+<script>
+  // адрес страницы вида <логин>.github.io/<репо>/, из него и собираем ссылку на репозиторий
+  {
+    const owner = location.hostname.split(".")[0];
+    const repoName = location.pathname.split("/")[1];
+    if (location.hostname.endsWith(".github.io") && repoName) {
+      document.getElementById("repo").href = `https://github.com/${owner}/${repoName}`;
+    }
+  }
+</script>
+</body>
+</html>
