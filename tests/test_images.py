@@ -1,7 +1,14 @@
 import numpy as np
 from scipy import ndimage
 
-from nn_assistant.images import augment, normalize_input, oversample_with_augmentation, to_mnist_format
+from nn_assistant.images import (
+    as_assistant_sees,
+    augment,
+    normalize_input,
+    oversample_with_augmentation,
+    to_mnist_format,
+)
+from nn_assistant.segmentation import compose_expression, segment_symbols
 
 
 def test_to_mnist_format_empty():
@@ -48,3 +55,12 @@ def test_normalize_input():
     assert (normalize_input(rgba) == normalize_input(rgb)).all()
     as_float = white_on_black / 255.0
     assert np.abs(normalize_input(as_float).astype(int) - white_on_black).max() <= 1
+
+
+def test_as_assistant_sees_matches_segmentation(rng):
+    tile = np.zeros((28, 28), np.uint8)
+    tile[5:23, 9:13] = 120
+    tile[5:9, 9:20] = 250
+    crop = segment_symbols(compose_expression([tile], rng))[0]
+    assert (as_assistant_sees(tile) == to_mnist_format(crop)).all()
+    assert as_assistant_sees(np.zeros((28, 28), np.uint8)).sum() == 0

@@ -40,6 +40,14 @@ def to_mnist_format(img, invert=False, thicken=0, threshold=30):
     return np.clip(canvas, 0, 255).astype(np.uint8)
 
 
+def as_assistant_sees(tile, ink=40):
+    # ассистент вырезает символ по столбцам и ещё раз прогоняет через to_mnist_format.
+    # картинка от этого заметно меняется, поэтому сеть учим и проверяем на таком же виде
+    cols = np.nonzero((np.asarray(tile) > ink).any(axis=0))[0]
+    crop = tile[:, cols.min() : cols.max() + 1] if len(cols) else tile
+    return to_mnist_format(crop)
+
+
 def augment(images, n, rng, max_rotation=15, max_shift=2.0, scale_range=(0.85, 1.15), p_thick=0.3):
     # повороты, сдвиги, масштаб и иногда штрих потолще
     out = np.empty((n, 28, 28), np.uint8)
