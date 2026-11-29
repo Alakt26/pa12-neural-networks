@@ -1,10 +1,8 @@
 # Проверочная работа №12: нейросети для текста и рукописных примеров
 
-[![ci](https://github.com/Romaxa55/pa12-neural-networks/actions/workflows/ci.yml/badge.svg)](https://github.com/Romaxa55/pa12-neural-networks/actions/workflows/ci.yml)
+[![ci](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 ![coverage](https://img.shields.io/badge/coverage-100%25-brightgreen)
 ![python](https://img.shields.io/badge/python-3.12-blue)
-
-Репозиторий: https://github.com/Romaxa55/pa12-neural-networks
 
 Курс «Инженер-архитектор в сфере искусственного интеллекта». В работе две задачи:
 
@@ -225,8 +223,9 @@ GitHub Actions на каждый push в `main` и на pull request запус�
 
 ## Как запустить
 
+Склонировать репозиторий (адрес на кнопке Code) и дальше:
+
 ```bash
-git clone https://github.com/Romaxa55/pa12-neural-networks.git
 cd pa12-neural-networks
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt -r requirements-notebooks.txt
