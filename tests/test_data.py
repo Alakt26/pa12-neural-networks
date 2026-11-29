@@ -107,9 +107,19 @@ def test_near_duplicate_groups(rng):
     assert len({groups[0], groups[2], groups[4]}) == 3
 
 
-def test_count_twins(rng):
+def test_twins_in_train(rng):
     a, b, c = random_texts(rng, 3)
-    assert data.count_twins([a, b], [noisy_copy(a), c], [c]) == [1, 0]
+    val, test = data.twins_in_train([a, b], [noisy_copy(a), c], [c])
+    assert val.tolist() == [True, False] and test.tolist() == [False]
+
+
+def test_short_text_with_quote_is_not_a_copy(rng):
+    # короткий текст цитирует 40 слов длинного эссе: это не копия, группы разные
+    (essay,) = random_texts(rng, 1, n_words=300)
+    (own,) = random_texts(rng, 1, n_words=20)
+    short = own + " " + " ".join(essay.split()[:40])
+    groups = data.near_duplicate_groups([essay, short])
+    assert groups[0] != groups[1]
 
 
 def test_scan_text_stats(text_zip):
@@ -130,7 +140,7 @@ def test_load_text_sample_is_balanced_and_clean(text_zip):
     assert not df["text"].map(data.dedup_key).duplicated().any()
     # после чистки почти-копий между частями сплита нет
     train, val, test = split_dataset(df, seed=0)
-    assert data.count_twins(train.text, val.text, test.text) == [0, 0]
+    assert [m.sum() for m in data.twins_in_train(train.text, val.text, test.text)] == [0, 0]
 
 
 def test_load_text_sample_not_enough(text_zip):

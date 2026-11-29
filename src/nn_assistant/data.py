@@ -131,8 +131,9 @@ def _shingles(docs, n):
 
 
 def _similar_pairs(x, min_share, max_df, block=20_000):
-    # пары текстов, у которых совпадает заметная доля общих шинглов.
-    # частые шинглы (цитаты из задания, шаблонные фразы) не считаем, иначе свяжется всё со всем
+    # пары текстов, у которых совпадает заметная доля шинглов.
+    # частые шинглы (цитаты из задания, шаблонные фразы) не считаем, иначе свяжется всё со всем.
+    # долю берём от большего текста: короткий текст с цитатой иначе «копирует» все длинные
     per_doc = np.diff(x.indptr)
     df = np.diff(x.tocsc().indptr)
     rare = x[:, np.nonzero((df >= 2) & (df <= max_df))[0]].tocsr()
@@ -140,7 +141,7 @@ def _similar_pairs(x, min_share, max_df, block=20_000):
     for start in range(0, rare.shape[0], block):
         prod = (rare[start : start + block] @ rare.T).tocoo()
         r = prod.row + start
-        share = prod.data / np.minimum(per_doc[r], per_doc[prod.col]).clip(min=1)
+        share = prod.data / np.maximum(per_doc[r], per_doc[prod.col]).clip(min=1)
         keep = (prod.col > r) & (share >= min_share)
         rows.append(r[keep])
         cols.append(prod.col[keep])
@@ -164,13 +165,13 @@ def near_duplicate_groups(texts, min_share=0.2, max_df=200):
     return connected_components(graph, directed=False)[1]
 
 
-def count_twins(train_texts, *other_parts):
-    # сколько текстов в каждой из остальных частей имеют почти-копию в train
+def twins_in_train(train_texts, *other_parts):
+    # для каждой из остальных частей: у каких текстов есть почти-копия в train
     parts = [list(train_texts), *map(list, other_parts)]
     groups = near_duplicate_groups([t for p in parts for t in p])
     part_id = np.repeat(np.arange(len(parts)), [len(p) for p in parts])
     in_train = np.unique(groups[part_id == 0])
-    return [int(np.isin(groups[part_id == k], in_train).sum()) for k in range(1, len(parts))]
+    return [np.isin(groups[part_id == k], in_train) for k in range(1, len(parts))]
 
 
 def load_text_sample(zip_path, per_class, seed=42, keep_frac=0.25, min_words=20, chunksize=50_000):
