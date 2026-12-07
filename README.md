@@ -301,3 +301,4 @@ pa12-neural-networks/
 [![Видеопрезентация: нажмите, чтобы открыть видео](docs/presentation_cover.jpg)](docs/presentation.mp4)
 
 Три с половиной минуты с озвучкой: как я чистил дубли в эссе, почему тест у детектора честный, как устроен ассистент и что дала проверка с символами «как их видит ассистент». Файл: [docs/presentation.mp4](docs/presentation.mp4), субтитры: [docs/presentation.vtt](docs/presentation.vtt). Страница с плеером и субтитрами лежит в `docs/index.html`, её публикует GitHub Pages из папки `docs`, адрес виден в блоке About справа. Озвучка сделана в ElevenLabs.
+
