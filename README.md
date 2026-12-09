@@ -1,4 +1,4 @@
-# Проверочная работа №12: нейросети для текста и рукописных примеров
+# Проверочная работа №3: нейросети для текста и рукописных примеров
 
 [![ci](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 ![coverage](https://img.shields.io/badge/coverage-100%25-brightgreen)
